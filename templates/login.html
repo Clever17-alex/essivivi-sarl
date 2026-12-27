@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>ESSIVIVI-Sarl — Connexion</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;background:linear-gradient(135deg,#1e3a8a,#3b82f6);min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
+  .card{background:#fff;padding:2.5rem;border-radius:16px;box-shadow:0 20px 40px rgba(0,0,0,.2);width:100%;max-width:400px}
+  h1{margin:0 0 .5rem;color:#1e3a8a;font-size:1.5rem}
+  .sub{color:#6b7280;margin-bottom:1.5rem;font-size:.9rem}
+  input{width:100%;padding:.75rem;margin-bottom:1rem;border:1px solid #d1d5db;border-radius:8px;font-size:1rem}
+  button{width:100%;padding:.85rem;background:#1e3a8a;color:#fff;border:none;border-radius:8px;font-size:1rem;cursor:pointer;font-weight:600}
+  button:hover{background:#1e40af}
+  .msg{margin-top:1rem;padding:.75rem;border-radius:8px;font-size:.85rem}
+  .ok{background:#d1fae5;color:#065f46}
+  .err{background:#fee2e2;color:#991b1b}
+  .hidden{display:none}
+  .logo{font-size:2rem;text-align:center;margin-bottom:.5rem}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">🍹</div>
+  <h1>ESSIVIVI-Sarl</h1>
+  <p class="sub">Plateforme de gestion des dépôts — Connexion 2FA</p>
+
+  <div id="step-login">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Mot de passe">
+    <button onclick="login()">Se connecter</button>
+  </div>
+
+  <div id="step-2fa" class="hidden">
+    <p style="color:#374151;font-size:.9rem">Code Google Authenticator :</p>
+    <input id="code2fa" type="text" placeholder="123456" maxlength="6">
+    <button onclick="verify2fa()">Vérifier</button>
+  </div>
+
+  <div id="msg"></div>
+</div>
+<script>
+let twofaToken = "";
+const msg = document.getElementById("msg");
+function showMsg(t, ok=false){ msg.textContent = t; msg.className = "msg " + (ok?"ok":"err"); }
+
+async function login() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const r = await fetch("/auth/login", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({email, password})
+  });
+  const data = await r.json();
+  if (!r.ok) return showMsg(data.detail || "Erreur");
+  if (data.requires_2fa) {
+    twofaToken = data.twofa_token;
+    document.getElementById("step-login").classList.add("hidden");
+    document.getElementById("step-2fa").classList.remove("hidden");
+    showMsg("Entrez votre code 2FA", true);
+  } else {
+    localStorage.setItem("token", data.access_token);
+    showMsg("Connecté ! Redirection vers l'API...", true);
+    setTimeout(() => window.location.href = "/docs", 1200);
+  }
+}
+
+async function verify2fa() {
+  const code = document.getElementById("code2fa").value;
+  const r = await fetch("/auth/verify-2fa", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({twofa_token: twofaToken, code})
+  });
+  const data = await r.json();
+  if (!r.ok) return showMsg(data.detail || "Code invalide");
+  localStorage.setItem("token", data.access_token);
+  showMsg("2FA validée ! Redirection...", true);
+  setTimeout(() => window.location.href = "/docs", 1200);
+}
+</script>
+</body>
+</html>
